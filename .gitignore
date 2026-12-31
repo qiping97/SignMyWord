@@ -1,0 +1,19 @@
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Python
+.venv
+__pycache__/
+*.pyc
+
+# Local videos and results
+outputs/
+*.mp4
+*.mov
+*.webm
+
+# OS / editor
+.DS_Store
+.vscode/
