@@ -7,7 +7,7 @@ import type { Signed } from "./Practice";
 
 interface Props {
   story: Story;
-  practiced: Signed | null; // a practice sentence to edit and use
+  practiced: Signed | null; // a sentence from practice or the helper, to edit and use
   add: (text: string, source: Step["source"], video: Blob | null) => Promise<boolean>;
 }
 
@@ -22,7 +22,7 @@ export function Continue({ story, practiced, add }: Props) {
 
   useEffect(() => {
     if (!practiced) return;
-    setSource("practice");
+    setSource(practiced.idea ? "ai" : "practice");
     setDraft(practiced.text);
     setVideo(practiced.video);
     section.current?.scrollIntoView({ behavior: "smooth", block: "center" });

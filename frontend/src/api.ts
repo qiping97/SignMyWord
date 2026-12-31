@@ -25,6 +25,7 @@ export interface Step {
   finding: boolean;
   objects: SceneObject[] | null; // null until they have been looked for
   note: string | null;
+  previous: object | null; // the picture before the last redraw, which undo brings back
   clip_id: string | null; // the signing video, if it was saved
 }
 
@@ -33,6 +34,7 @@ export interface Story {
   title: string;
   mode: Mode;
   style: Style;
+  look: string; // a style asked for in words, used instead of `style`
   saved: boolean;
   steps: Step[];
   practice: { clip_id: string; text: string }[];
@@ -45,6 +47,11 @@ export interface StorySummary {
   saved: boolean;
   updated_at: number;
   steps: Step[]; // only those with a picture
+}
+
+export interface ChatLine {
+  role: "user" | "helper";
+  text: string;
 }
 
 export interface Config {
@@ -105,15 +112,19 @@ export const api = {
   change: (id: string, change: { style?: Style; saved?: boolean }) => call<Story>("PATCH", story(id), change),
   remove: (id: string) => call<void>("DELETE", story(id)),
   addStep: (id: string, text: string, source: Step["source"]) => call<Story>("POST", `${story(id)}/steps`, { text, source }),
-  changeStep: (id: string, stepId: string, text: string, style: Style) =>
+  changeStep: (id: string, stepId: string, text: string, style?: Style) =>
     call<Story>("PUT", `${story(id)}/steps/${stepId}`, { text, style }),
+  undo: (id: string, stepId: string) => call<Story>("POST", `${story(id)}/steps/${stepId}/undo`),
   retryStep: (id: string, stepId: string) => call<Story>("POST", `${story(id)}/steps/${stepId}/retry`),
   /** Saves a signing video with a step, or as practice. */
   saveClip: (id: string, clip: Blob, about: { step_id: string } | { text: string }) =>
     call<Story>("POST", `${story(id)}/clips`, videoForm("clip", clip, about)),
   removeClip: (id: string, clipId: string) => call<Story>("DELETE", `${story(id)}/clips/${clipId}`),
+  chat: (id: string, body: { step_id: string; message: string; history: ChatLine[]; understood: string; watched: string }) =>
+    call<{ text: string; sign: string; ideas: string[]; story: Story }>("POST", `${story(id)}/chat`, body),
   suggest: (id: string, rejected: string) => call<{ text: string }>("POST", `${story(id)}/suggestion`, { rejected }),
-  lookup: (word: string) => call<LookupResult>("GET", `/dictionary?q=${encodeURIComponent(word)}`),
+  /** Unless `exact`, "red kite" may find the sign for "kite". */
+  lookup: (word: string, exact: boolean) => call<LookupResult>("GET", `/dictionary?q=${encodeURIComponent(word)}&exact=${exact}`),
   avatar: (text: string) => call<{ id: string; ready: boolean }>("POST", "/avatar", { text }),
   avatarStatus: (id: string) => call<{ ready: boolean; problem: string | null }>("GET", `/avatar/${id}`),
   readVideo: (video: Blob) => call<{ id: string }>("POST", "/videos", videoForm("video", video)),

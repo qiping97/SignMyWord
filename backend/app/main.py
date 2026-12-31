@@ -16,9 +16,10 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from .assistant import GeminiAssistant, MockAssistant, Question
 from .config import ROOT, Settings, load_settings
 from .limits import Limits
-from .models import Mode, PracticeClip, Step, Story, Style, new_id
+from .models import Mode, PracticeClip, Step, Story, Style, Version, new_id
 from .services import ServiceError
 from .services.dictionary import Dictionary, LookupResult
 from .services.gemini import Gemini
@@ -59,6 +60,7 @@ class Services:
         )
         self.gemini = make_gemini(settings)
         self.storyteller = GeminiStoryteller(self.gemini) if self.gemini else MockStoryteller()
+        self.assistant = GeminiAssistant(settings) if self.gemini else MockAssistant()
         self.vision = GeminiVision(self.gemini) if self.gemini else MockVision()
         self.avatar_dir = settings.data_dir / "avatar"
         self.avatar_dir.mkdir(parents=True, exist_ok=True)
@@ -197,7 +199,8 @@ async def create_story(body: NewStory, services: Shared, owner: Owner) -> Story:
         if not media:
             raise HTTPException(404, "This picture no longer exists.")
         story.title, story.style, story.seed, story.things = source.title, source.style, source.seed, source.things
-        step = original.model_copy(update={"id": new_id(), "note": None, "clip_id": None, "status": "ready"})
+        story.look = source.look
+        step = original.model_copy(update={"id": new_id(), "note": None, "clip_id": None, "previous": None, "status": "ready"})
         # Its own copy of the file, so deleting either story leaves the other whole.
         step.media_id = services.store.add_media(owner, story.id, media.path.read_bytes(), media.mime)
         step.finding = story.mode != "visualize" and step.objects is None
@@ -245,7 +248,8 @@ class StoryChange(BaseModel):
 @app.patch("/api/stories/{story_id}")
 async def change_story(story_id: str, body: StoryChange, services: Shared, owner: Owner) -> Story:
     async with services.store.edit(owner, story_id) as story:
-        story.style = body.style or story.style
+        if body.style:
+            story.style, story.look = body.style, ""
         story.saved = story.saved if body.saved is None else body.saved
     return story
 
@@ -296,11 +300,43 @@ async def change_step(story_id: str, step_id: str, body: StepChange, services: S
     """Correct a sentence or pick another style, and redraw the picture."""
     async with services.store.edit(owner, story_id) as story:
         step = _step(story, step_id)
-        services.limits.spend(owner, "picture")
-        story.style = body.style or story.style
-        step.text, step.status, step.note = body.text.strip(), "drawing", None
-        step.media_id = step.objects = None
+        _start_redraw(services, owner, story, step)
+        step.text = body.text.strip()
+        if body.style:
+            story.style, story.look = body.style, ""
     services.run(_draw(services, owner, story_id, step_id))
+    return story
+
+
+def _version(story: Story, step: Step) -> Version | None:
+    if not step.media_id:
+        return None
+    kept = step.model_dump(include={"text", "description", "media_id", "objects", "wish"})
+    return Version(**kept, style=story.style, look=story.look)
+
+
+def _start_redraw(services: Services, owner: str, story: Story, step: Step) -> None:
+    """Keep the current picture for undo, and make room for a new one."""
+    services.limits.spend(owner, "picture")
+    if current := _version(story, step):
+        if step.previous:
+            services.store.remove_media(owner, step.previous.media_id)
+        step.previous = current
+    step.status, step.note, step.media_id, step.objects = "drawing", None, None, None
+
+
+@app.post("/api/stories/{story_id}/steps/{step_id}/undo")
+async def undo_redraw(story_id: str, step_id: str, services: Shared, owner: Owner) -> Story:
+    """Go back to the picture before the last redraw. Undoing twice brings the redraw back."""
+    async with services.store.edit(owner, story_id) as story:
+        step = _step(story, step_id)
+        if step.previous is None:
+            raise HTTPException(409, "There is nothing to undo.")
+        earlier, step.previous = step.previous, _version(story, step)
+        step.text, step.description, step.wish = earlier.text, earlier.description, earlier.wish
+        step.media_id, step.objects = earlier.media_id, earlier.objects
+        story.style, story.look = earlier.style, earlier.look
+        step.status, step.note = "ready", None
     return story
 
 
@@ -377,6 +413,52 @@ async def suggest(story_id: str, body: Rejected, services: Shared, owner: Owner)
     return Sentence(text=text)
 
 
+# --- The helper ---
+
+
+class ChatLine(BaseModel):
+    role: Literal["user", "helper"]
+    text: str = Field(max_length=2000)
+
+
+class ChatRequest(BaseModel):
+    step_id: str
+    message: str = Field(min_length=1, max_length=1000)
+    history: list[ChatLine] = Field(default=[], max_length=20)  # the page keeps it; it isn't stored
+    understood: str = Field(default="", max_length=4000)
+    watched: str = Field(default="", max_length=300)
+
+
+class ChatReply(BaseModel):
+    text: str
+    sign: str  # show this in ASL
+    ideas: list[str]  # possible next sentences
+    story: Story
+
+
+@app.post("/api/stories/{story_id}/chat")
+async def chat(story_id: str, body: ChatRequest, services: Shared, owner: Owner) -> ChatReply:
+    story = services.store.load(owner, story_id)
+    if story is None:
+        raise StoryGone
+    step = _step(story, body.step_id)
+    services.limits.spend(owner, "chat")
+    media = services.store.media(owner, step.media_id) if step.media_id else None
+    picture = (media.path.read_bytes(), media.mime) if media and media.mime == "image/jpeg" else None
+    history = [(line.role, line.text) for line in body.history]
+    answer = await services.assistant.reply(
+        story, step, Question(body.message, history, body.understood, body.watched, picture)
+    )
+    if answer.redraw:
+        async with services.store.edit(owner, story_id) as story:
+            step = _step(story, body.step_id)
+            _start_redraw(services, owner, story, step)
+            step.wish, step.variant = answer.change, step.variant + 1
+            story.look = answer.style or story.look
+        services.run(_draw(services, owner, story_id, step.id))
+    return ChatReply(text=answer.text, sign=answer.sign, ideas=answer.ideas, story=story)
+
+
 async def _draw(services: Services, owner: str, story_id: str, step_id: str) -> None:
     try:
         story = services.store.load(owner, story_id)
@@ -399,7 +481,7 @@ async def _draw(services: Services, owner: str, story_id: str, step_id: str) -> 
             elif step is story.steps[0]:
                 story.title = step.text[:40]
         try:
-            data, mime = await services.pictures.draw(picture_prompt(story, step), story.seed)
+            data, mime = await services.pictures.draw(picture_prompt(story, step), story.seed + step.variant)
         except ServiceError as error:
             async with services.store.edit(owner, story_id) as story:
                 step = story.step(step_id)
@@ -457,8 +539,8 @@ async def _give_up(services: Services, owner: str, story_id: str, step_id: str) 
 
 
 @app.get("/api/dictionary")
-async def look_up(q: str, services: Shared, owner: Owner) -> LookupResult:
-    return services.dictionary.lookup(q[:80])
+async def look_up(q: str, services: Shared, owner: Owner, exact: bool = False) -> LookupResult:
+    return services.dictionary.lookup(q[:300], exact)
 
 
 @app.get("/api/dictionary/{sign_id}")

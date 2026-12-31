@@ -1,11 +1,13 @@
 import { useState } from "react";
 import type { Story } from "../api";
+import { useStore } from "../store";
 import { AslInput } from "./AslInput";
 import { SigningVideo } from "./SigningVideo";
 
 export interface Signed {
   text: string;
   video: Blob | null;
+  idea?: boolean; // the sentence came from the helper, not from signing
 }
 
 interface Props {
@@ -17,6 +19,7 @@ interface Props {
 
 /** Sign anything and see what it was understood as. */
 export function Practice({ story, closed = false, use, edit }: Props) {
+  const watched = useStore((s) => s.sign?.word);
   const [open, setOpen] = useState(!closed);
   const [signed, setSigned] = useState<Signed | null>(null);
   const [saved, setSaved] = useState(0); // how many were saved before this one was signed
@@ -52,6 +55,7 @@ export function Practice({ story, closed = false, use, edit }: Props) {
             onText={(text, video) => {
               setSaved(story.practice.length);
               setSigned({ text, video });
+              useStore.setState({ understood: text });
             }}
           />
           <div className="space-y-4">
@@ -60,6 +64,7 @@ export function Practice({ story, closed = false, use, edit }: Props) {
                 <>
                   <p className="text-soft">We understood</p>
                   <p className="text-2xl font-bold">“{signed.text}”</p>
+                  {watched && <p className="mt-2">The sign you watched: “{watched}”</p>}
                   <p className="mt-3 text-sm text-soft">Not what you meant? The computer can be wrong too. Try once more.</p>
                 </>
               ) : (

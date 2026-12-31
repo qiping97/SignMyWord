@@ -197,3 +197,43 @@ def test_signing_videos_are_saved_and_deleted_on_request(client, settings):
     assert story["steps"][0]["clip_id"] is None and story["practice"] == []
     assert len(list((settings.data_dir / "media").iterdir())) == 1  # only the picture
     assert client.post(url, files={"clip": b"nope"}).status_code == 415
+
+
+def ask(client, story, message, **more):
+    body = {"step_id": story["steps"][-1]["id"], "message": message, **more}
+    response = client.post(f"/api/stories/{story['id']}/chat", json=body)
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def test_helper_redraws_in_any_style_and_it_can_be_undone(client, settings):
+    story = tell(client, start(client), "I have a dog.")
+    before = story["steps"][0]
+    assert ask(client, story, "Make it a Van Gogh painting")["story"]["steps"][0]["status"] == "drawing"
+    changed = settle(client, story["id"])
+    assert "van gogh" in changed["look"] and changed["steps"][0]["media_id"] != before["media_id"]
+    undo = f"/api/stories/{story['id']}/steps/{before['id']}/undo"
+    undone = client.post(undo).json()
+    assert undone["steps"][0]["media_id"] == before["media_id"] and undone["look"] == ""
+    assert client.get(f"/api/media/{before['media_id']}").status_code == 200
+    assert "van gogh" in client.post(undo).json()["look"]  # and back again
+    ask(client, story, "make it blue")
+    settle(client, story["id"])
+    assert len(list((settings.data_dir / "media").iterdir())) == 2  # only one step back is kept
+
+
+def test_helper_offers_only_what_the_mode_has(client):
+    story = tell(client, start(client), "I have a dog.")
+    assert ask(client, story, "how do I sign dog?")["sign"] == ""
+    story = tell(client, start(client, "learn"), "I have a dog.")
+    assert ask(client, story, "how do I sign dog?")["sign"] == "dog" and not ask(client, story, "an idea?")["ideas"]
+    story = tell(client, start(client, "cocreate"), "I have a dog.")
+    answer = ask(client, story, "any idea?", history=[{"role": "helper", "text": "Hi"}], understood="dog")
+    assert answer["ideas"] and len(answer["story"]["steps"]) == 1
+
+
+def test_searching_a_phrase_does_not_show_the_sign_for_its_last_word(client):
+    def found(**params):
+        return client.get("/api/dictionary", params=params).json()["signs"]
+
+    assert found(q="brown dog") and not found(q="brown dog", exact=True) and found(q="Dogs", exact=True)

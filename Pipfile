@@ -13,6 +13,8 @@ python-dotenv = "*"
 
 # Only the command-line tool (backend/recognize.py) and the tests need these.
 google-auth = {extras = ["requests"], version = "*"}
+langchain = "*"
+langchain-google-genai = "*"
 
 [dev-packages]
 numpy = "*"

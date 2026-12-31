@@ -8,6 +8,8 @@ Sign something in ASL, on camera or in an uploaded video. [Sign-Speak IRIS 5](ht
 | Learn Through My World | The picture is interactive: tap a thing in it to see its sign. Below it, practice signing and see what was understood. |
 | Co-create and Explore | The same interactive picture, then the next sentence: sign it, or get an AI idea. Edit it, add it, and repeat. You can practice here too, and use what you practiced as the next sentence. Every step stays in the history. |
 
+In every mode, an optional helper (a LangChain agent on Gemini) can redraw the picture in any style, describe it, show signs, talk about practice and offer story ideas. It acts only when asked. The sign panel also searches: type a word or sentence to see it signed.
+
 Each mode keeps its own work. Save something to Memories to start another mode from its pictures. The picture styles are in `STYLES` in `backend/app/storyteller.py`.
 
 ## Run it
@@ -47,13 +49,14 @@ Sign-Speak allows two live sessions per account by default. More signers wait in
 
 - Stories belong to one browser, through a cookie. There are no accounts.
 - Camera video goes to Sign-Speak while someone is signing. Uploaded videos go there too, and we ask Sign-Speak to delete them once they are read. The server keeps a signing video only when the user presses "Save my signing video", and they can delete it.
-- Story sentences and pictures go to Gemini, and scene descriptions go to Runware. Deleting a story deletes its files on this server.
+- Story sentences, pictures and questions to the helper go to Gemini, and scene descriptions go to Runware. Deleting a story deletes its files on this server.
 
 ## Code
 
 | Path | What it does |
 | - | - |
 | `backend/app/main.py` | The API and the background work |
+| `backend/app/assistant.py` | The helper: its tools and what each mode allows |
 | `backend/app/storyteller.py` | Picture plans and next-sentence ideas |
 | `backend/app/services/` | One adapter per service, each with a mock |
 | `backend/app/store.py` | SQLite and media files |

@@ -6,8 +6,8 @@ from collections import defaultdict, deque
 from fastapi import HTTPException
 
 HOUR = 3600
-PER_VISITOR = {"picture": 80, "live": 60, "video": 30, "clip": 60, "avatar": 40, "suggest": 120}
-PER_SITE = {"picture": 600, "live": 400, "video": 200, "clip": 400, "avatar": 250, "suggest": 800}
+PER_VISITOR = {"picture": 80, "live": 60, "video": 30, "clip": 60, "avatar": 40, "suggest": 120, "chat": 80}
+PER_SITE = {"picture": 600, "live": 400, "video": 200, "clip": 400, "avatar": 250, "suggest": 800, "chat": 500}
 
 
 class Limits:

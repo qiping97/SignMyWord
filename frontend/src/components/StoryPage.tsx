@@ -4,16 +4,18 @@ import { MODES } from "../modes";
 import { go, useStore } from "../store";
 import { AslInput } from "./AslInput";
 import { Continue } from "./Continue";
+import { Helper } from "./Helper";
 import { FromMemory } from "./Memories";
 import { MockNotice } from "./MockNotice";
 import { Picture } from "./Picture";
 import { Practice, type Signed } from "./Practice";
+import { SignPanel } from "./SignPanel";
 import { StylePicker } from "./StylePicker";
 
 export function StoryPage({ id }: { id: string }) {
   const { story, open, poll, attempt } = useStore();
   const [viewed, setViewed] = useState<string | null>(null); // null follows the newest step
-  const [practiced, setPracticed] = useState<Signed | null>(null); // a practice sentence to continue the story with
+  const [practiced, setPracticed] = useState<Signed | null>(null); // a sentence from practice or the helper to continue the story with
   useEffect(() => void open(id), [id]);
 
   const busy = !!story?.steps.some((s) => s.status === "drawing" || s.finding);
@@ -53,14 +55,31 @@ export function StoryPage({ id }: { id: string }) {
           </div>
           <AslInput onText={(text, video) => add(text, "sign", video)} />
           <div className="text-center">
-            <StylePicker style={story.style} choose={(style) => attempt(() => api.change(story.id, { style }))} />
+            <StylePicker story={story} choose={(style) => attempt(() => api.change(story.id, { style }))} />
           </div>
           <FromMemory mode={story.mode} />
         </section>
       ) : (
         <>
           {story.steps.length > 1 && <History steps={story.steps} current={step.id} view={(s) => setViewed(s === latest ? null : s.id)} />}
-          <Picture key={`picture-${step.id}`} story={story} step={step} interactive={story.mode !== "visualize"} />
+          {/* The right column stays in view, so a sign can be watched while practicing it. */}
+          <div className={story.mode === "visualize" ? "mx-auto max-w-4xl space-y-4" : "grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_21rem] lg:grid-rows-[auto_1fr]"}>
+            <Picture key={`picture-${step.id}`} story={story} step={step} interactive={story.mode !== "visualize"} />
+            <aside className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
+              <div className="space-y-4 lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto">
+                {story.mode !== "visualize" && <SignPanel step={step} />}
+                <Helper
+                  key={story.id}
+                  story={story}
+                  step={step}
+                  useIdea={(text) => {
+                    setViewed(null);
+                    setPracticed({ text, video: null, idea: true });
+                  }}
+                />
+              </div>
+            </aside>
+            <div className="min-w-0 space-y-4">
           {story.mode !== "visualize" && step.status === "ready" && (
             <Practice
               key={`practice-${step.id}`}
@@ -79,6 +98,8 @@ export function StoryPage({ id }: { id: string }) {
             ) : (
               step.status !== "drawing" && <Continue key={`next-${step.id}`} story={story} practiced={practiced} add={add} />
             ))}
+            </div>
+          </div>
         </>
       )}
     </div>

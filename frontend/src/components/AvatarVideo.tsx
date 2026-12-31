@@ -1,32 +1,19 @@
 import { useEffect, useState } from "react";
 import { api, avatarUrl } from "../api";
+import { useStore } from "../store";
 
 const SPEED = 0.5; // the avatar signs fast, so its videos play slower
 const LONGEST = 300; // characters the server accepts
 
-/** A button that shows a sentence in ASL. Editing the sentence brings the button back. */
+/** A button that plays a sentence in ASL in the sign panel. */
 export function SeeItSigned({ text }: { text: string }) {
-  const [shown, setShown] = useState<string | null>(null);
+  const showSign = useStore((s) => s.showSign);
   const sentence = text.trim();
   if (!sentence || sentence.length > LONGEST) return null;
-  if (shown !== sentence) {
-    return (
-      <button type="button" className="btn-quiet min-h-9 px-4 text-sm" onClick={() => setShown(sentence)}>
-        🤟 See it signed
-      </button>
-    );
-  }
   return (
-<div className="order-last basis-full"> {/* its own row, below the buttons */}
-    <figure className="mx-auto w-full max-w-md space-y-1 text-center">
-      <AvatarVideo text={sentence} />
-      <figcaption className="text-sm text-soft">
-        Signed by an AI avatar.{" "}
-        <button type="button" className="underline" onClick={() => setShown(null)}>
-          Hide
-        </button>
-      </figcaption>
-    </figure></div>
+    <button type="button" className="btn-quiet min-h-9 px-4 text-sm" onClick={() => showSign(sentence)}>
+      🤟 See it signed
+    </button>
   );
 }
 

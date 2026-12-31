@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { api, type Config, type Mode, type Story } from "./api";
+import { api, type Config, type LookupResult, type Mode, type Story } from "./api";
 
 export type Page = { name: "home" } | { name: "story"; id: string } | { name: "memories" };
 
@@ -20,6 +20,8 @@ interface State {
   config: Config | null;
   story: Story | null;
   error: string | null;
+  sign: (LookupResult & { objectId?: string }) | null; // what the sign panel plays. No `signs` means the avatar.
+  understood: string; // the newest practice, for the helper
   videos: Record<string, Blob>; // signing videos by step id. They stay in this page unless the user saves them.
 
   /** Runs an action, shows its error if it fails, and says whether it worked. */
@@ -30,12 +32,16 @@ interface State {
   begin: (mode: Mode, from?: { story_id: string; step_id: string }) => Promise<boolean>;
   open: (id: string) => Promise<void>;
   poll: () => Promise<void>;
+  /** Plays a word or sentence in the sign panel, from the dictionary if it is there. */
+  showSign: (text: string, objectId?: string) => Promise<boolean>;
 }
 
 export const useStore = create<State>((set, get) => ({
   config: null,
   story: null,
   error: null,
+  sign: null,
+  understood: "",
   videos: {},
 
   attempt: async (action) => {
@@ -66,7 +72,7 @@ export const useStore = create<State>((set, get) => ({
     }),
 
   open: async (id) => {
-    set({ story: null, error: null });
+    set({ story: null, error: null, sign: null, understood: "" });
     try {
       const story = await api.story(id);
       localStorage.setItem(workKey(story.mode), id);
@@ -76,6 +82,11 @@ export const useStore = create<State>((set, get) => ({
       go({ name: "home" });
     }
   },
+
+  showSign: (text, objectId) =>
+    get().attempt(async () => {
+      set({ sign: { ...(await api.lookup(text, !objectId)), objectId } });
+    }),
 
   poll: async () => {
     const before = get().story;

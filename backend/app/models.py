@@ -25,6 +25,18 @@ class SceneObject(BaseModel):
     h: float
 
 
+class Version(BaseModel):
+    """What a redraw replaced, so it can be undone."""
+
+    text: str
+    description: str
+    media_id: str
+    objects: list[SceneObject] | None
+    wish: str
+    style: Style
+    look: str
+
+
 class Step(BaseModel):
     """One sentence of the story and its picture."""
 
@@ -37,6 +49,9 @@ class Step(BaseModel):
     finding: bool = False  # looking for the objects right now
     objects: list[SceneObject] | None = None  # None until they have been looked for
     note: str | None = None  # a problem to show the user
+    wish: str = ""  # changes to the picture that the user asked the helper for
+    variant: int = 0  # goes up when the helper redraws, for a new composition
+    previous: Version | None = None
     clip_id: str | None = None  # the signing video, if the user saved it
 
 
@@ -57,6 +72,7 @@ class Story(BaseModel):
     title: str = "New story"
     mode: Mode
     style: Style = "storybook"
+    look: str = ""  # a style in the user's own words, used instead of `style`
     saved: bool = False  # the user put it in Memories
     steps: list[Step] = []
     practice: list[PracticeClip] = []
