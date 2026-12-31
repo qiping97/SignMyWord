@@ -1,10 +1,10 @@
 """Recognize ASL from a camera or a video file and print it as English.
 
-    python recognize.py camera                  live captions; SPACE starts/stops, Q quits
-    python recognize.py camera --hands-free     detects signing by itself (costs extra)
-    python recognize.py camera --record         also saves the camera video
-    python recognize.py file talk.mp4           plays the file and captions it live
-    python recognize.py file talk.mp4 --batch   uploads the file and prints the full result
+    python backend/recognize.py camera                  live captions; SPACE starts/stops, Q quits
+    python backend/recognize.py camera --hands-free     detects signing by itself (costs extra)
+    python backend/recognize.py camera --record         also saves the camera video
+    python backend/recognize.py file talk.mp4           plays the file and captions it live
+    python backend/recognize.py file talk.mp4 --batch   uploads the file and prints the full result
 
 Each run saves its captions in a new folder under outputs/.
 """
@@ -20,12 +20,15 @@ from pathlib import Path
 import cv2
 import httpx
 
-from signspeak import CameraTrack, FileTrack, LiveSession, RunFolder, SignSpeakAPI, SignSpeakError, live_config
+from signspeak import SignSpeakAPI, SignSpeakError, live_config
+from signspeak.live import LiveSession
+from signspeak.saving import RunFolder
+from signspeak.video import CameraTrack, FileTrack
 
 # aiortc passes its video encoder an option that newer versions ignore.
 warnings.filterwarnings("ignore", message="The libvpx encoder did not use these options")
 
-OUTPUTS = Path(__file__).parent / "outputs"
+OUTPUTS = Path(__file__).parent.parent / "outputs"
 WINDOW = "Sign-Speak live captions"
 FINAL_TIMEOUT = 30  # seconds to wait for the last words after signing stops
 

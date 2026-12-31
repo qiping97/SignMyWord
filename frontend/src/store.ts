@@ -1,0 +1,91 @@
+import { create } from "zustand";
+import { api, type Config, type Mode, type Story } from "./api";
+
+export type Page = { name: "home" } | { name: "story"; id: string } | { name: "memories" };
+
+export function readPage(): Page {
+  const [, name, id] = location.hash.split("/");
+  if (name === "story" && id) return { name, id };
+  return name === "memories" ? { name } : { name: "home" };
+}
+
+export function go(page: Page): void {
+  location.hash = page.name === "home" ? "/" : "id" in page ? `/${page.name}/${page.id}` : `/${page.name}`;
+}
+
+// Each mode has its own work: the story last open in it, remembered by this browser.
+const workKey = (mode: Mode) => `current-${mode}`;
+
+interface State {
+  config: Config | null;
+  story: Story | null;
+  error: string | null;
+  videos: Record<string, Blob>; // signing videos by step id. They stay in this page unless the user saves them.
+
+  /** Runs an action, shows its error if it fails, and says whether it worked. */
+  attempt: (action: () => Promise<Story | void>) => Promise<boolean>;
+  /** Goes to the work of that mode, or starts some. */
+  enter: (mode: Mode) => Promise<boolean>;
+  /** Starts afresh in a mode, or from an earlier picture. */
+  begin: (mode: Mode, from?: { story_id: string; step_id: string }) => Promise<boolean>;
+  open: (id: string) => Promise<void>;
+  poll: () => Promise<void>;
+}
+
+export const useStore = create<State>((set, get) => ({
+  config: null,
+  story: null,
+  error: null,
+  videos: {},
+
+  attempt: async (action) => {
+    set({ error: null });
+    try {
+      const story = await action();
+      // The user may have moved to another story while this was on its way.
+      if (story && story.id === get().story?.id) set({ story });
+      return true;
+    } catch (error) {
+      set({ error: (error as Error).message });
+      return false;
+    }
+  },
+
+  enter: async (mode) => {
+    const id = localStorage.getItem(workKey(mode));
+    const known = id && (await api.story(id).catch(() => null)); // it may have been deleted
+    if (!known) return get().begin(mode);
+    go({ name: "story", id: known.id });
+    return true;
+  },
+
+  begin: (mode, from) =>
+    get().attempt(async () => {
+      const story = await api.create(mode, from);
+      go({ name: "story", id: story.id });
+    }),
+
+  open: async (id) => {
+    set({ story: null, error: null });
+    try {
+      const story = await api.story(id);
+      localStorage.setItem(workKey(story.mode), id);
+      set({ story });
+    } catch (error) {
+      set({ error: (error as Error).message });
+      go({ name: "home" });
+    }
+  },
+
+  poll: async () => {
+    const before = get().story;
+    if (!before) return;
+    try {
+      const story = await api.story(before.id);
+      // Skip the answer if an action changed the story in the meantime.
+      if (get().story === before) set({ story });
+    } catch {
+      // The next poll tries again.
+    }
+  },
+}));

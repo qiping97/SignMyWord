@@ -15,28 +15,6 @@ from aiortc import RTCConfiguration, RTCIceServer, RTCPeerConnection, RTCSession
 from .api import SignSpeakAPI, SignSpeakError
 
 
-def live_config(
-    model: str = "iris.5.glance", interim_model: str = "iris.5.glimpse", hands_free: bool = False
-) -> tuple[dict, list[str]]:
-    """Session config for live captions, and the preview features it needs.
-
-    The fast interim model shows words early; `model` then locks each phrase in.
-    `hands_free` lets the API detect when signing starts and stops. It costs extra
-    for every connected minute.
-    """
-    slr = {
-        "model": model,
-        "interim": {"model": interim_model, "rate_hz": 3},
-        "fps": 30,
-        "continuous": True,
-    }
-    beta = ["slr-continuous"]
-    if hands_free:
-        slr["sign_activity_detection"] = {"enabled": True, "autotrigger": True}
-        beta.append("sign-activity-detection")
-    return {"modalities": ["slr"], "slr": slr}, beta
-
-
 class LiveSession:
     """Use as `async with LiveSession(api, track, *live_config()) as session:`.
 

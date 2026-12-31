@@ -21,6 +21,28 @@ class SignSpeakError(Exception):
         super().__init__(f"{code}: {message}" + (f" ({request_id})" if request_id else ""))
 
 
+def live_config(
+    model: str = "iris.5.glance", interim_model: str = "iris.5.glimpse", hands_free: bool = False
+) -> tuple[dict, list[str]]:
+    """Session config for live captions, and the preview features it needs.
+
+    The fast interim model shows words early; `model` then locks each phrase in.
+    `hands_free` lets the API detect when signing starts and stops. It costs extra
+    for every connected minute.
+    """
+    slr = {
+        "model": model,
+        "interim": {"model": interim_model, "rate_hz": 3},
+        "fps": 30,
+        "continuous": True,
+    }
+    beta = ["slr-continuous"]
+    if hands_free:
+        slr["sign_activity_detection"] = {"enabled": True, "autotrigger": True}
+        beta.append("sign-activity-detection")
+    return {"modalities": ["slr"], "slr": slr}, beta
+
+
 class SignSpeakAPI:
     def __init__(self, api_key: str | None = None):
         load_dotenv()
@@ -75,13 +97,27 @@ class SignSpeakAPI:
             json={"model": model, "input": {"file_id": file_id}},
             headers={"Idempotency-Key": str(uuid.uuid4())},
         )
-        job = response.json()
+        return await self._finish("sign/translations", response.json())
+
+    # --- Text -> signing avatar video, as a background job ---
+
+    async def generate(self, text: str, model: str = "slg.3.md", avatar: str = "default-female") -> dict:
+        """Make a video of an avatar signing `text`. `output.url` is a short-lived download link."""
+        response = await self._request(
+            "POST",
+            "sign/generations",
+            json={"model": model, "input": {"text": text}, "avatar": avatar},
+            headers={"Idempotency-Key": str(uuid.uuid4())},
+        )
+        return await self._finish("sign/generations", response.json())
+
+    async def _finish(self, path: str, job: dict) -> dict:
         while job["status"] in ("queued", "in_progress"):
             await asyncio.sleep(POLL_SECONDS)
-            job = (await self._request("GET", f"sign/translations/{job['id']}")).json()
+            job = (await self._request("GET", f"{path}/{job['id']}")).json()
         if job["status"] != "completed":
             error = job.get("error") or {}
-            raise SignSpeakError(error.get("code", job["status"]), error.get("message", "Translation did not finish."))
+            raise SignSpeakError(error.get("code", job["status"]), error.get("message", "The job did not finish."))
         return job
 
     # --- Real-time sessions (used by LiveSession) ---

@@ -17,3 +17,16 @@ outputs/
 # OS / editor
 .DS_Store
 .vscode/
+
+# ASL Signbank GIFs: large and separately licensed (CC BY-NC-SA), so not in git
+ASL_SIGNBANK_GIF/
+
+# Web app
+.pytest_cache/
+node_modules/
+dist/
+data/
+
+# Secrets
+secrets/
+*service-account*.json

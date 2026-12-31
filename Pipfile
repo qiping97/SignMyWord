@@ -4,13 +4,24 @@ verify_ssl = true
 name = "pypi"
 
 [packages]
-numpy = "*"
-aiortc = "*"
-opencv-python = "<5"  # 5.1+ has no prebuilt package for macOS 14
+fastapi = "*"
+uvicorn = "*"
+pydantic = "*"
+python-multipart = "*"
 httpx = "*"
 python-dotenv = "*"
 
+# Only the command-line tool (backend/recognize.py) and the tests need these.
+google-auth = {extras = ["requests"], version = "*"}
+
 [dev-packages]
+numpy = "*"
+aiortc = "*"
+opencv-python = "<5"  # 5.1+ has no prebuilt package for macOS 14
+pytest = "*"
 
 [requires]
 python_version = "3.12"
+
+[scripts]
+server = "uvicorn app.main:app --app-dir backend --port 8000"

@@ -1,0 +1,65 @@
+@import "tailwindcss";
+@import "@fontsource-variable/nunito";
+@import "@fontsource-variable/baloo-2";
+
+@theme {
+  --font-sans: "Nunito Variable", system-ui, sans-serif;
+  --font-display: "Baloo 2 Variable", "Nunito Variable", sans-serif;
+  --color-sky: #e4f1f4;
+  --color-mist: #f3f9fa;
+  --color-line: #c3dbe0;
+  --color-ink: #12313b;
+  --color-soft: #48666f;
+  --color-lake: #0f6e84;
+  --color-lake-deep: #0a5364;
+  --color-sun: #ffc53d;
+  --color-coral: #c93f28;
+  --color-plum: #7a3e8e;
+  --color-plum-pale: #f3e6f6;
+  --color-leaf: #23704e;
+  --color-leaf-pale: #def1e6;
+}
+
+body {
+  @apply bg-sky font-sans text-ink antialiased;
+}
+
+h1, h2, h3 {
+  @apply font-display;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-lake);
+  outline-offset: 2px;
+}
+
+button:not(:disabled) {
+  cursor: pointer;
+}
+
+@utility card {
+  @apply rounded-3xl bg-white p-4 shadow-[0_2px_0_var(--color-line)];
+}
+
+@utility btn {
+  @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 font-bold transition-colors disabled:opacity-50;
+}
+
+@utility btn-main {
+  @apply btn bg-lake text-white hover:bg-lake-deep;
+}
+
+@utility btn-quiet {
+  @apply btn bg-mist text-ink ring-1 ring-line ring-inset hover:bg-sky;
+}
+
+@utility field {
+  @apply w-full rounded-2xl border-2 border-line bg-white px-4 py-2.5 placeholder:text-soft focus:border-lake focus:outline-none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
