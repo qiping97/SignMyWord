@@ -60,7 +60,7 @@ export const useStore = create<State>((set, get) => ({
   enter: async (mode) => {
     const id = localStorage.getItem(workKey(mode));
     const known = id && (await api.story(id).catch(() => null)); // it may have been deleted
-    if (!known) return get().begin(mode);
+    if (!known || !known.steps.length) return get().begin(mode);
     go({ name: "story", id: known.id });
     return true;
   },

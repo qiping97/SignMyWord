@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { Story } from "../api";
 import { useStore } from "../store";
 import { AslInput } from "./AslInput";
+import { Icon } from "./Pixel";
 import { SigningVideo } from "./SigningVideo";
 
 export interface Signed {
@@ -28,10 +29,10 @@ export function Practice({ story, closed = false, use, edit }: Props) {
   const mine = story.practice.length > saved ? story.practice.at(-1)!.clip_id : null;
 
   return (
-    <section className="card space-y-4" aria-label="Practice">
+    <section className="card space-y-4 bg-meadow" aria-label="Practice">
       <div className="flex flex-wrap items-center gap-3">
         <div className="mr-auto">
-          <h2 className="text-2xl font-bold">Practice your signing</h2>
+          <h2 className="text-2xl font-semibold">Practice your signing</h2>
           <p className="text-soft">Sign a word or a sentence, and see if we understand it.</p>
         </div>
         {closed && (
@@ -59,7 +60,7 @@ export function Practice({ story, closed = false, use, edit }: Props) {
             }}
           />
           <div className="space-y-4">
-            <div role="status" className="grid min-h-40 place-content-center rounded-2xl bg-mist p-6 text-center">
+            <div role="status" className="frame grid min-h-40 place-content-center bg-white p-6 text-center">
               {signed ? (
                 <>
                   <p className="text-soft">We understood</p>
@@ -72,7 +73,7 @@ export function Practice({ story, closed = false, use, edit }: Props) {
               )}
             </div>
             {signed && use && edit && (
-              <div className="grid gap-2 sm:grid-cols-2">
+              <div className="grid gap-4 sm:grid-cols-2">
                 <button
                   className="btn-main"
                   disabled={busy}
@@ -84,7 +85,7 @@ export function Practice({ story, closed = false, use, edit }: Props) {
                   Use as next sentence
                 </button>
                 <button className="btn-quiet" disabled={busy} onClick={() => edit(signed)}>
-                  Edit it first
+                  <Icon name="pencil" className="size-5" /> Edit it first
                 </button>
               </div>
             )}
@@ -94,11 +95,11 @@ export function Practice({ story, closed = false, use, edit }: Props) {
               </div>
             )}
             {story.practice.length > 0 && (
-              <div className="space-y-2">
+              <div className="space-y-3">
                 <h3 className="font-bold">Saved practice</h3>
-                <ul className="space-y-2">
+                <ul className="space-y-3">
                   {[...story.practice].reverse().map((p) => (
-                    <li key={p.clip_id} className="flex flex-wrap items-center gap-2 rounded-2xl bg-mist p-3">
+                    <li key={p.clip_id} className="flex flex-wrap items-center gap-2 frame bg-white p-3">
                       <span className="mr-auto">{p.text}</span>
                       <SigningVideo story={story} clipId={p.clip_id} video={null} about={{ text: p.text }} />
                     </li>

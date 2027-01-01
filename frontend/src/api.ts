@@ -2,7 +2,7 @@
 
 export type Mode = "visualize" | "learn" | "cocreate";
 
-export type Style = "storybook" | "cartoon" | "comic" | "watercolor" | "clay" | "photo";
+export type Style = "watercolor" | "pixel" | "storybook" | "cartoon" | "comic" | "clay" | "photo";
 
 export interface SceneObject {
   id: string;
@@ -109,11 +109,13 @@ export const api = {
   stories: () => call<StorySummary[]>("GET", "/stories"),
   create: (mode: Mode, start_from?: { story_id: string; step_id: string }) => call<Story>("POST", "/stories", { mode, start_from }),
   story: (id: string) => call<Story>("GET", story(id)),
-  change: (id: string, change: { style?: Style; saved?: boolean }) => call<Story>("PATCH", story(id), change),
+  change: (id: string, change: { saved?: boolean }) => call<Story>("PATCH", story(id), change),
   remove: (id: string) => call<void>("DELETE", story(id)),
-  addStep: (id: string, text: string, source: Step["source"]) => call<Story>("POST", `${story(id)}/steps`, { text, source }),
-  changeStep: (id: string, stepId: string, text: string, style?: Style) =>
-    call<Story>("PUT", `${story(id)}/steps/${stepId}`, { text, style }),
+  /** `photo` is an optional JPEG data URL that shows what the sentence is about. */
+  addStep: (id: string, text: string, source: Step["source"], photo: string | null) =>
+    call<Story>("POST", `${story(id)}/steps`, { text, source, photo: photo?.split(",")[1] ?? "" }),
+  changeStep: (id: string, stepId: string, text: string) =>
+    call<Story>("PUT", `${story(id)}/steps/${stepId}`, { text }),
   undo: (id: string, stepId: string) => call<Story>("POST", `${story(id)}/steps/${stepId}/undo`),
   retryStep: (id: string, stepId: string) => call<Story>("POST", `${story(id)}/steps/${stepId}/retry`),
   /** Saves a signing video with a step, or as practice. */

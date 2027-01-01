@@ -1,5 +1,6 @@
 """The whole API on mock services."""
 
+import base64
 import time
 
 import pytest
@@ -8,7 +9,9 @@ from fastapi.testclient import TestClient
 from app.config import Settings
 from app.main import app
 from app.models import Step, Story
+from app.services import ServiceError
 from app.store import Store
+from app.storyteller import PhotoPlan, PicturePlan
 
 
 @pytest.fixture
@@ -220,6 +223,62 @@ def test_helper_redraws_in_any_style_and_it_can_be_undone(client, settings):
     ask(client, story, "make it blue")
     settle(client, story["id"])
     assert len(list((settings.data_dir / "media").iterdir())) == 2  # only one step back is kept
+
+
+def test_pictures_start_as_watercolor_and_the_helper_can_pick_another_of_our_styles(client):
+    story = tell(client, start(client), "I have a dog.")
+    assert story["style"] == "watercolor"
+    ask(client, story, "make it blue")
+    settle(client, story["id"])
+    ask(client, story, "Make it Pixel")
+    changed = settle(client, story["id"])
+    assert changed["style"] == "pixel" and changed["look"] == ""
+
+
+def test_a_photo_guides_the_picture_and_is_not_kept(client, settings, monkeypatch):
+    services, seen = app.state.services, []
+
+    async def plan(story, step, photo):
+        seen.append((photo, step.photo_details))
+        if len(seen) == 1:
+            raise ServiceError("busy")
+        kept = {"title": "Dog", "description": f"{step.text} {len(seen)}", "new_things": []}
+        return PhotoPlan(**kept, photo_details="a small brown dog") if photo else PicturePlan(**kept)
+
+    monkeypatch.setattr(services.storyteller, "plan", plan)
+    story = start(client, "learn")
+    url = f"/api/stories/{story['id']}/steps"
+    body = {"text": "I have a dog.", "source": "sign"}
+    for bad in ("not base64!", base64.b64encode(b"<svg>").decode()):
+        assert client.post(url, json={**body, "photo": bad}).status_code == 415
+    jpeg = b"\xff\xd8\xff photo"
+    client.post(url, json={**body, "photo": base64.b64encode(jpeg).decode()})
+    [step] = settle(client, story["id"])["steps"]
+    assert step["status"] == "failed" and "photo" in step["note"]
+    client.post(f"{url}/{step['id']}/retry")  # still has the photo
+    assert settle(client, story["id"])["steps"][0]["status"] == "ready" and not services.photos
+    client.put(f"{url}/{step['id']}", json={"text": "My dog ran."})
+    settle(client, story["id"])
+    assert seen == [(jpeg, ""), (jpeg, ""), (None, "a small brown dog")]
+    assert all(jpeg not in f.read_bytes() for f in settings.data_dir.rglob("*") if f.is_file())
+
+
+def test_only_a_changed_scene_is_planned_again(client, monkeypatch):
+    storyteller, planned = app.state.services.storyteller, []
+    plan = storyteller.plan
+
+    async def counted(story, step, photo):
+        planned.append(step.text)
+        result = await plan(story, step, photo)
+        return result.model_copy(update={"description": f"A scene: {step.text}"})
+
+    monkeypatch.setattr(storyteller, "plan", counted)
+    story = tell(client, start(client), "I have a dog.")
+    url = f"/api/stories/{story['id']}/steps/{story['steps'][0]['id']}"
+    client.put(url, json={"text": "I have a dog.", "style": "pixel"})
+    assert settle(client, story["id"])["steps"][0]["description"] == "A scene: I have a dog." and len(planned) == 1
+    client.put(url, json={"text": "I have a cat."})
+    assert settle(client, story["id"])["steps"][0]["description"] == "A scene: I have a cat." and len(planned) == 2
 
 
 def test_helper_offers_only_what_the_mode_has(client):

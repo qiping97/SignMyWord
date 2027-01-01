@@ -34,6 +34,7 @@ export class Signer {
   private mock = false;
   private mockTurn = 0;
   private texts = new Map<string, string>();
+  private dropped = new Set<string>(); // earlier turns, whose late words must not join the new one
   private waiting = new Map<string, Deferred>();
   private idleTimer = 0;
   private startedAt = 0;
@@ -44,6 +45,7 @@ export class Signer {
   /** Connects if needed. Resolves when the person can start signing. */
   async start(stream: MediaStream): Promise<void> {
     clearTimeout(this.idleTimer);
+    for (const id of this.texts.keys()) this.dropped.add(id);
     this.texts.clear();
     this.handlers.onState("connecting");
     try {
@@ -162,6 +164,7 @@ export class Signer {
       const place = event.queue_position ? ` You're number ${event.queue_position} in line.` : "";
       this.handlers.onState("connecting", `Waiting for a free spot.${place}`);
     } else if (event.type === "slr.transcript.delta" || event.type === "slr.transcript.done") {
+      if (this.dropped.has(event.item_id)) return;
       this.texts.set(event.item_id, event.text);
       this.handlers.onText(this.text);
     } else if (event.type === "error" && event.fatal) {

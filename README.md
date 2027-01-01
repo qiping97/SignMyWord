@@ -10,7 +10,9 @@ Sign something in ASL, on camera or in an uploaded video. [Sign-Speak IRIS 5](ht
 
 In every mode, an optional helper (a LangChain agent on Gemini) can redraw the picture in any style, describe it, show signs, talk about practice and offer story ideas. It acts only when asked. The sign panel also searches: type a word or sentence to see it signed.
 
-Each mode keeps its own work. Save something to Memories to start another mode from its pictures. The picture styles are in `STYLES` in `backend/app/storyteller.py`.
+In every mode you can correct the sentence before it is drawn. In Learn and Co-create you can also add a photo of what you mean: Gemini uses it to plan the picture, and it isn't saved.
+
+Each mode keeps its own work. Save something to Memories to start another mode from its pictures. Pictures are watercolor unless the helper is asked for another style. The styles are in `STYLES` in `backend/app/storyteller.py`.
 
 ## Run it
 

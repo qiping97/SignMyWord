@@ -13,7 +13,7 @@ export function MockNotice() {
   const names = (Object.keys(NAMES) as (keyof typeof NAMES)[]).filter((k) => mocks[k]).map((k) => NAMES[k]);
   if (!names.length) return null;
   return (
-    <p className="rounded-2xl bg-sun px-4 py-2 text-sm">
+    <p className="frame bg-gold px-4 py-2 text-sm">
       <b>Mock mode:</b> {new Intl.ListFormat("en").format(names)} {names.length > 1 || mocks.pictures ? "use" : "uses"} sample
       results until the API keys are added.
     </p>

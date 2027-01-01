@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import { Signer, type SignerState } from "../signer";
 import { useStore } from "../store";
+import { Art, Icon } from "./Pixel";
 
 const LONGEST = 180; // seconds of uploaded video
 
@@ -18,6 +19,8 @@ export function AslInput({ onText, onStart, upload = true }: Props) {
   const [state, setState] = useState<SignerState>("idle");
   const [detail, setDetail] = useState("");
   const [live, setLive] = useState("");
+  const [signed, setSigned] = useState(false); // signed at least once since the camera came on
+  const [restarting, setRestarting] = useState(false);
   const [video, setVideo] = useState<{ name: string; url: string; reading: boolean; playable: boolean } | null>(null);
   const camera = useRef<HTMLVideoElement>(null);
   const files = useRef<HTMLInputElement>(null);
@@ -52,6 +55,7 @@ export function AslInput({ onText, onStart, upload = true }: Props) {
   const cameraOff = () => {
     signer.current!.close();
     setStream(null);
+    setSigned(false);
   };
 
   const cameraOn = () =>
@@ -71,12 +75,28 @@ export function AslInput({ onText, onStart, upload = true }: Props) {
       else opened.getTracks().forEach((t) => t.stop()); // the page was left meanwhile
     });
 
-  const start = () =>
+  const begin = async () => {
+    setLive("");
+    onStart?.();
+    await signer.current!.start(stream!);
+    setSigned(true);
+    recording.current = record(stream!);
+  };
+  const start = () => attempt(begin);
+
+  /** Drops what was signed so far and listens again. */
+  const startOver = () =>
     attempt(async () => {
-      setLive("");
-      onStart?.();
-      await signer.current!.start(stream!);
-      recording.current = record(stream!);
+      const mine = turn.current;
+      setRestarting(true);
+      try {
+        void recording.current?.();
+        // The old signs have to be finished first, or their words would join the new ones.
+        await signer.current!.stop().catch(() => {}); // if that fails it disconnects, and `begin` connects again
+        if (mine === turn.current) await begin();
+      } finally {
+        setRestarting(false);
+      }
     });
 
   const stop = () =>
@@ -117,7 +137,9 @@ export function AslInput({ onText, onStart, upload = true }: Props) {
       }
     });
 
-  const status = video?.reading
+  const status = restarting
+    ? "Starting over…"
+    : video?.reading
     ? "Reading your signs…"
     : {
         idle: "",
@@ -128,51 +150,61 @@ export function AslInput({ onText, onStart, upload = true }: Props) {
   const chooseVideo = () => files.current!.click();
 
   return (
-    <div className="space-y-3">
-      <div className="relative aspect-[4/3] overflow-hidden rounded-2xl bg-ink">
+    <div className="space-y-4">
+      <div className={`frame relative aspect-[4/3] overflow-hidden ${stream || video ? "bg-ink" : "bg-sky"}`}>
         <video ref={camera} autoPlay muted playsInline className={`size-full -scale-x-100 object-cover ${stream ? "" : "hidden"}`} />
-        {state === "signing" && <div className="pointer-events-none absolute inset-0 rounded-2xl border-6 border-[#37c27d]" />}
+        {state === "signing" && <div className="pointer-events-none absolute inset-0 border-6 border-grass" />}
         {video?.playable && (
           <video src={video.url} controls muted playsInline className="size-full object-contain" onError={() => setVideo((v) => v && { ...v, playable: false })} />
         )}
-        {video && !video.playable && <p className="absolute inset-0 grid place-content-center p-6 text-center break-all text-white">🎬 {video.name}</p>}
+        {video && !video.playable && <p className="absolute inset-0 grid place-content-center p-6 text-center break-all text-white">{video.name}</p>}
         {!stream && !video && (
-          <div className="absolute inset-0 grid place-content-center gap-3 p-6">
-            <button className="btn min-h-12 bg-sun px-8 text-lg text-ink hover:bg-white" onClick={cameraOn}>
-              📷 Use camera
+          <div className="absolute inset-0 grid place-content-center gap-5 p-6">
+            <Art name="cloud" size={64} className="absolute top-[6%] left-[8%]" />
+            <Art name="cloud" size={48} className="absolute top-[10%] right-[12%]" />
+            <span aria-hidden className="absolute inset-x-0 bottom-0 h-4 border-t-2 border-ink bg-grass" />
+            <Art name="tree" size={48} className="absolute bottom-4 left-[8%]" />
+            <Art name="flower" size={32} className="absolute right-[10%] bottom-4" />
+            <button className="btn-main z-1 min-h-12 px-8 text-lg" onClick={cameraOn}>
+              <Icon name="camera" /> Use camera
             </button>
             {upload && (
-              <button className="btn min-h-12 bg-white/15 px-8 text-lg text-white hover:bg-white/25" onClick={chooseVideo}>
-                🎬 Upload a video
+              <button className="btn-quiet z-1 min-h-12 px-8 text-lg" onClick={chooseVideo}>
+                <Icon name="upload" /> Upload a video
               </button>
             )}
           </div>
         )}
         {status && (
-          <p role="status" className={`absolute inset-x-3 rounded-xl bg-ink/85 px-3 py-2 text-center text-lg text-white ${video ? "top-3" : "bottom-3"}`}>
+          <p role="status" className={`absolute inset-x-3 bg-ink/90 px-3 py-2 text-center text-lg text-white ${video ? "top-3" : "bottom-3"}`}>
             {status}
           </p>
         )}
       </div>
 
       {stream && (
-        <div className="flex gap-2">
-          {state === "signing" ? (
-            <button className="btn min-h-12 flex-1 bg-coral text-lg text-white" onClick={stop}>
-              ◼ I'm done
-            </button>
+        <div className="flex flex-wrap gap-4">
+          {state === "signing" || restarting ? (
+            <>
+              <button className="btn min-h-12 flex-1 bg-berry text-lg whitespace-nowrap text-white" onClick={stop} disabled={restarting}>
+                <Icon name="check" /> I'm done
+              </button>
+              <button className="btn-quiet min-h-12 px-4" onClick={startOver} disabled={restarting}>
+                <Icon name="refresh" className="size-5" /> Start over
+              </button>
+            </>
           ) : (
             <button className="btn-main min-h-12 flex-1 text-lg" onClick={start} disabled={state !== "idle"}>
-              Start signing
+              {signed && <Icon name="refresh" />} {signed ? "Sign again" : "Start signing"}
             </button>
           )}
-          <button className="btn-quiet min-h-12 px-4" onClick={cameraOff} disabled={state === "finishing"}>
+          <button className="btn-quiet min-h-12 px-4" onClick={cameraOff} disabled={state === "finishing" || restarting}>
             Camera off
           </button>
         </div>
       )}
       {video && !video.reading && (
-        <div className="flex gap-2">
+        <div className="flex gap-4">
           <button className="btn-quiet flex-1 px-4" onClick={chooseVideo}>
             Another video
           </button>

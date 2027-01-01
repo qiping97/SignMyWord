@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { api, mediaUrl, type Story } from "../api";
 import { useStore } from "../store";
+import { Icon } from "./Pixel";
 
 interface Props {
   story: Story;
@@ -24,21 +25,21 @@ export function SigningVideo({ story, clipId, video, about }: Props) {
     };
     return (
       <button className="btn-quiet min-h-9 px-4 text-sm" onClick={save} disabled={busy}>
-        {busy ? "Saving…" : "Save my signing video"}
+        <Icon name="save" className="size-5" /> {busy ? "Saving…" : "Save my signing video"}
       </button>
     );
   }
   if (!open) {
     return (
       <button className="btn-quiet min-h-9 px-4 text-sm" onClick={() => setOpen(true)}>
-        ▶ My signing video
+        <Icon name="play" className="size-5" /> My signing video
       </button>
     );
   }
   return (
 <div className="order-last basis-full"> {/* its own row, below the buttons */}
-    <figure className="mx-auto w-full max-w-md space-y-1 text-center">
-      <video src={mediaUrl(clipId)} aria-label="My signing video" autoPlay muted playsInline controls className="w-full rounded-2xl bg-ink" />
+    <figure className="mx-auto w-full max-w-md space-y-2 text-center">
+      <video src={mediaUrl(clipId)} aria-label="My signing video" autoPlay muted playsInline controls className="frame w-full bg-ink" />
       <figcaption className="space-x-3 text-sm text-soft">
         <button className="underline" onClick={() => setOpen(false)}>
           Hide

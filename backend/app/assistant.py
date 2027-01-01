@@ -17,6 +17,7 @@ from langchain_google_genai import ChatGoogleGenerativeAI
 from .config import ROOT, Settings
 from .models import Step, Story
 from .services import ServiceError
+from .storyteller import STYLES
 
 log = logging.getLogger("signmyworld")
 
@@ -66,7 +67,8 @@ def tools_for(story: Story, answer: Answer) -> list:
 
         Args:
             style: A new art style in a few words, such as "Van Gogh oil painting, swirling thick brushstrokes".
-                Leave empty to keep the style.
+                For one of the app's own styles, give only its name: watercolor, pixel, storybook, cartoon, comic, clay
+                or photo. Leave empty to keep the style.
             change: Everything the picture should show differently from the sentence, such as "at night, with snow".
                 Repeat earlier requested changes that should stay. For just another try, say "a different composition".
         """
@@ -116,6 +118,7 @@ class GeminiAssistant:
             "story_so_far": [s.text for s in story.steps],
             "sentence_of_the_current_picture": step.text,
             "picture_style": story.look or story.style,
+            "the_apps_own_styles": list(STYLES),
             "changes_already_requested": step.wish,
             "things_in_the_picture": [o.word for o in step.objects or []],
             "newest_practice_was_understood_as": question.understood,

@@ -80,7 +80,7 @@ def test_gemini_plans_a_picture_and_the_looks_are_kept():
     story.things += plan.new_things
     steps[1].description = plan.description
     prompt = picture_prompt(story, steps[1])
-    assert prompt.startswith("Warm hand-painted") and "red coat" in prompt and "gray cat" not in prompt
+    assert prompt.startswith("Loose watercolor") and "red coat" in prompt and "gray cat" not in prompt
 
 
 def test_avatar_download_does_not_leak_the_key():

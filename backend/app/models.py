@@ -7,7 +7,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 Mode = Literal["visualize", "learn", "cocreate"]
-Style = Literal["storybook", "cartoon", "comic", "watercolor", "clay", "photo"]
+Style = Literal["watercolor", "pixel", "storybook", "cartoon", "comic", "clay", "photo"]
 
 
 def new_id() -> str:
@@ -49,6 +49,7 @@ class Step(BaseModel):
     finding: bool = False  # looking for the objects right now
     objects: list[SceneObject] | None = None  # None until they have been looked for
     note: str | None = None  # a problem to show the user
+    photo_details: str = ""  # what was seen in the photo the user shared; the photo itself isn't kept
     wish: str = ""  # changes to the picture that the user asked the helper for
     variant: int = 0  # goes up when the helper redraws, for a new composition
     previous: Version | None = None
@@ -71,7 +72,7 @@ class Story(BaseModel):
     id: str = Field(default_factory=new_id)
     title: str = "New story"
     mode: Mode
-    style: Style = "storybook"
+    style: Style = "watercolor"
     look: str = ""  # a style in the user's own words, used instead of `style`
     saved: bool = False  # the user put it in Memories
     steps: list[Step] = []

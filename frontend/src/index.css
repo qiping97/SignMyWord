@@ -1,60 +1,119 @@
 @import "tailwindcss";
 @import "@fontsource-variable/nunito";
-@import "@fontsource-variable/baloo-2";
+@import "@fontsource-variable/pixelify-sans";
 
+/* Design tokens. Every color, font and edge in the app comes from here. */
 @theme {
   --font-sans: "Nunito Variable", system-ui, sans-serif;
-  --font-display: "Baloo 2 Variable", "Nunito Variable", sans-serif;
-  --color-sky: #e4f1f4;
-  --color-mist: #f3f9fa;
-  --color-line: #c3dbe0;
-  --color-ink: #12313b;
-  --color-soft: #48666f;
-  --color-lake: #0f6e84;
-  --color-lake-deep: #0a5364;
-  --color-sun: #ffc53d;
-  --color-coral: #c93f28;
-  --color-plum: #7a3e8e;
-  --color-plum-pale: #f3e6f6;
-  --color-leaf: #23704e;
-  --color-leaf-pale: #def1e6;
+  --font-display: "Pixelify Sans Variable", "Nunito Variable", sans-serif;
+
+  --color-cream: #fff8e8; /* page */
+  --color-ink: #304d3b; /* text and borders */
+  --color-soft: #4a6554; /* quieter text */
+  --color-forest: #477653; /* main action */
+  --color-forest-deep: #3a6245;
+  --color-sky: #a7d8f0; /* second action */
+  --color-grass: #83b96b; /* decoration only: too light behind white text */
+  --color-gold: #f8c65d; /* rewards, ideas, what is chosen in a picture */
+  --color-berry: #b0402e; /* problems, and stopping */
+
+  --color-haze: #e1edf4; /* cards */
+  --color-meadow: #e4edcf;
+  --color-honey: #fceac0;
+}
+
+:root {
+  /* Four thin shadows leave each corner empty, which makes the stepped pixel corner. */
+  --edges: 0 -2px var(--color-ink), 0 2px var(--color-ink), -2px 0 var(--color-ink), 2px 0 var(--color-ink);
+  --drop: rgb(48 77 59 / 0.25);
 }
 
 body {
-  @apply bg-sky font-sans text-ink antialiased;
+  @apply bg-cream font-sans text-ink antialiased;
 }
 
-h1, h2, h3 {
+h1, h2 {
   @apply font-display;
 }
 
 :focus-visible {
-  outline: 3px solid var(--color-lake);
-  outline-offset: 2px;
+  outline: 3px solid var(--color-ink);
+  outline-offset: 4px;
 }
 
 button:not(:disabled) {
   cursor: pointer;
 }
 
+/* A thin edge around pictures, videos and boxes inside a card. */
+@utility frame {
+  box-shadow: var(--edges);
+}
+
+/* The chosen one in a row. */
+@utility frame-on {
+  box-shadow: var(--edges), 0 0 0 5px var(--color-forest);
+}
+
+/* Lifts under the pointer and sinks when pressed. */
+@utility press {
+  transition: transform 100ms, box-shadow 100ms, background-color 100ms;
+  @media (prefers-reduced-motion: no-preference) {
+    &:hover:not(:disabled) {
+      transform: translateY(-2px);
+    }
+    &:active:not(:disabled) {
+      transform: translateY(3px);
+      box-shadow: var(--edges);
+    }
+  }
+}
+
 @utility card {
-  @apply rounded-3xl bg-white p-4 shadow-[0_2px_0_var(--color-line)];
+  @apply bg-haze p-4;
+  box-shadow: var(--edges), 3px 7px var(--drop);
+}
+
+@utility tab {
+  @apply inline-flex items-center justify-center gap-2 font-bold;
 }
 
 @utility btn {
-  @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 font-bold transition-colors disabled:opacity-50;
+  @apply press inline-flex min-h-11 items-center justify-center gap-2 px-5 font-bold disabled:opacity-55;
+  box-shadow: var(--edges), 2px 5px var(--drop);
 }
 
 @utility btn-main {
-  @apply btn bg-lake text-white hover:bg-lake-deep;
+  @apply btn bg-forest text-white hover:not-disabled:bg-forest-deep;
+}
+
+@utility btn-gold {
+  @apply btn bg-gold text-ink;
 }
 
 @utility btn-quiet {
-  @apply btn bg-mist text-ink ring-1 ring-line ring-inset hover:bg-sky;
+  @apply btn bg-white text-ink hover:not-disabled:bg-cream;
 }
 
 @utility field {
-  @apply w-full rounded-2xl border-2 border-line bg-white px-4 py-2.5 placeholder:text-soft focus:border-lake focus:outline-none;
+  @apply w-full bg-white px-4 py-2.5 placeholder:text-soft;
+  box-shadow: var(--edges);
+}
+
+.sparkle {
+  opacity: 0;
+  animation: sparkle 900ms steps(6) both;
+}
+
+@keyframes sparkle {
+  0%, 100% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  35%, 65% {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

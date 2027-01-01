@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, avatarUrl } from "../api";
 import { useStore } from "../store";
+import { Art } from "./Pixel";
 
 const SPEED = 0.5; // the avatar signs fast, so its videos play slower
 const LONGEST = 300; // characters the server accepts
@@ -12,7 +13,7 @@ export function SeeItSigned({ text }: { text: string }) {
   if (!sentence || sentence.length > LONGEST) return null;
   return (
     <button type="button" className="btn-quiet min-h-9 px-4 text-sm" onClick={() => showSign(sentence)}>
-      🤟 See it signed
+      <Art name="hand" size={24} /> See it signed
     </button>
   );
 }
@@ -39,10 +40,10 @@ export function AvatarVideo({ text }: { text: string }) {
     return () => void (current = false);
   }, [text]);
 
-  if (state.problem) return <p className="text-coral">{state.problem}</p>;
-  if (!state.id) return <p role="status" className="grid aspect-video place-content-center rounded-2xl bg-mist text-soft">Getting the sign…</p>;
+  if (state.problem) return <p className="text-berry">{state.problem}</p>;
+  if (!state.id) return <p role="status" className="frame grid aspect-video place-content-center bg-white text-soft">Getting the sign…</p>;
   const slow = (video: HTMLVideoElement | null) => {
     if (video) video.defaultPlaybackRate = video.playbackRate = SPEED;
   };
-  return <video ref={slow} src={avatarUrl(state.id)} aria-label={`AI avatar signing ${text}`} autoPlay loop muted playsInline controls className="w-full rounded-2xl bg-ink" />;
+  return <video ref={slow} src={avatarUrl(state.id)} aria-label={`AI avatar signing ${text}`} autoPlay loop muted playsInline controls className="frame w-full bg-ink" />;
 }

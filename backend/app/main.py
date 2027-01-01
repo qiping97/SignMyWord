@@ -1,6 +1,7 @@
 """The web server: the JSON API under /api, and the built frontend."""
 
 import asyncio
+import base64
 import hashlib
 import hmac
 import logging
@@ -27,10 +28,11 @@ from .services.pictures import MockPictures, RunwarePictures
 from .services.signing import MockSigning, SignSpeakSigning
 from .services.vision import GeminiVision, MockVision
 from .store import Store, StoryGone
-from .storyteller import GeminiStoryteller, MockStoryteller, picture_prompt
+from .storyteller import STYLES, GeminiStoryteller, MockStoryteller, PhotoPlan, picture_prompt
 
 log = logging.getLogger("signmyworld")
 VIDEO_LIMIT = 200 * 1024 * 1024  # about three minutes from a phone
+PHOTOS_WAITING = 20
 YEAR = 365 * 24 * 3600
 
 
@@ -66,6 +68,7 @@ class Services:
         self.avatar_dir.mkdir(parents=True, exist_ok=True)
         self.avatar_jobs: dict[str, str] = {}  # id -> "working", or what went wrong
         self.readings: dict[tuple[str, str], dict | None] = {}  # (owner, id) -> the result, None while working
+        self.photos: dict[str, bytes] = {}  # step id -> the photo shared with it, only until its picture is planned
         self._tasks: set[asyncio.Task] = set()
 
     def run(self, work) -> None:
@@ -268,18 +271,36 @@ class Sentence(BaseModel):
 
 class NewStep(Sentence):
     source: Literal["sign", "ai"]
+    photo: str = Field(default="", max_length=3_000_000)  # an optional JPEG in base64, showing what the sentence is about
 
 
 @app.post("/api/stories/{story_id}/steps")
 async def add_step(story_id: str, body: NewStep, services: Shared, owner: Owner) -> Story:
     step = Step(text=body.text.strip(), source=body.source)
+    photo = _photo(body.photo)
     async with services.store.edit(owner, story_id) as story:
         if any(s.status == "drawing" for s in story.steps):
             raise HTTPException(409, "The last picture is still being drawn.")
         services.limits.spend(owner, "picture")
         story.steps.append(step)
+    if photo:
+        while len(services.photos) >= PHOTOS_WAITING:  # left from drawings that failed
+            services.photos.pop(next(iter(services.photos)))
+        services.photos[step.id] = photo
     services.run(_draw(services, owner, story_id, step.id))
     return story
+
+
+def _photo(text: str) -> bytes | None:
+    if not text:
+        return None
+    try:
+        data = base64.b64decode(text, validate=True)
+    except ValueError:
+        data = b""
+    if not data.startswith(b"\xff\xd8\xff"):
+        raise HTTPException(415, "This photo can't be used. Please try a JPG or PNG.")
+    return data
 
 
 def _step(story: Story, step_id: str) -> Step:
@@ -454,7 +475,11 @@ async def chat(story_id: str, body: ChatRequest, services: Shared, owner: Owner)
             step = _step(story, body.step_id)
             _start_redraw(services, owner, story, step)
             step.wish, step.variant = answer.change, step.variant + 1
-            story.look = answer.style or story.look
+            named = answer.style.lower()
+            if named in STYLES:
+                story.style, story.look = named, ""
+            elif answer.style:
+                story.look = answer.style
         services.run(_draw(services, owner, story_id, step.id))
     return ChatReply(text=answer.text, sign=answer.sign, ideas=answer.ideas, story=story)
 
@@ -465,15 +490,30 @@ async def _draw(services: Services, owner: str, story_id: str, step_id: str) -> 
         if story is None:
             return
         step = story.step(step_id)
-        try:
-            plan = await services.storyteller.plan(story, step)
-        except ServiceError as error:
-            log.warning("Drawing the sentence as it is: %s", error)
-            plan = None
+        photo = services.photos.get(step_id)
+        before = step.previous
+        planned = step.description not in ("", step.text)
+        plan = None
+        # Another style shows the same scene, so planning it again would only take time.
+        same_scene = before and planned and (before.text, before.wish) == (step.text, step.wish)
+        if not same_scene:
+            try:
+                plan = await services.storyteller.plan(story, step, photo)
+                services.photos.pop(step_id, None)
+            except ServiceError as error:
+                if photo:  # drawing without it would ignore what the user shared, so let them try again
+                    async with services.store.edit(owner, story_id) as story:
+                        step = story.step(step_id)
+                        step.status, step.note = "failed", "Your photo couldn't be read just now."
+                    return
+                log.warning("Drawing the sentence as it is: %s", error)
         async with services.store.edit(owner, story_id) as story:
             step = story.step(step_id)
-            step.description = plan.description if plan else step.text
+            if not same_scene:
+                step.description = plan.description if plan else step.text
             if plan:
+                if isinstance(plan, PhotoPlan):
+                    step.photo_details = plan.photo_details
                 known = {t.name.lower() for t in story.things}
                 story.things += [t for t in plan.new_things if t.name.lower() not in known]
                 if step is story.steps[0]:
