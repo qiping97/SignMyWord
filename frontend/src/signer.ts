@@ -2,6 +2,7 @@
 // with a one-time secret from our server. Guide: https://docs.sign-speak.com/guides/realtime
 
 import { api } from "./api";
+import { addSeconds } from "./practiceTime";
 
 const CALLS = "https://api.sign-speak.com/v1/realtime/calls";
 // The account allows two live sessions by default, so an unused one is given up quickly.
@@ -37,7 +38,7 @@ export class Signer {
   private dropped = new Set<string>(); // earlier turns, whose late words must not join the new one
   private waiting = new Map<string, Deferred>();
   private idleTimer = 0;
-  private startedAt = 0;
+  private startedAt = 0; // 0 while nobody is signing
   private generation = 0; // goes up on close, so a connection still being made knows to stop
 
   constructor(private handlers: Handlers) {}
@@ -65,7 +66,7 @@ export class Signer {
 
   /** Resolves with everything that was signed, and for how long. */
   async stop(): Promise<{ text: string; seconds: number }> {
-    const seconds = (performance.now() - this.startedAt) / 1000;
+    const seconds = this.countTime();
     this.handlers.onState("finishing");
     try {
       if (this.mock) {
@@ -89,6 +90,7 @@ export class Signer {
 
   close(): void {
     this.generation++;
+    this.countTime();
     clearTimeout(this.idleTimer);
     if (this.callUrl) {
       void fetch(this.callUrl, {
@@ -102,6 +104,15 @@ export class Signer {
     this.pc = this.channel = null;
     this.failAll(new Error("The signing session ended."));
     this.handlers.onState("idle");
+  }
+
+  /** Adds the turn that just ended to today's signing time. Returns its seconds. */
+  private countTime(): number {
+    if (!this.startedAt) return 0;
+    const seconds = (performance.now() - this.startedAt) / 1000;
+    this.startedAt = 0;
+    addSeconds(seconds);
+    return seconds;
   }
 
   private get connected(): boolean {

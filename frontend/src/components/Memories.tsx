@@ -53,7 +53,9 @@ export function Memories() {
   return (
     <main className="mx-auto max-w-5xl space-y-6 px-5 py-8">
       <header className="flex items-center justify-between">
-        <Brand />
+        <button onClick={() => go({ name: "home" })} aria-label="SignMyWorld home">
+          <Brand />
+        </button>
         <button className="btn-main" onClick={() => go({ name: "home" })}>
           <Icon name="home" /> Home
         </button>

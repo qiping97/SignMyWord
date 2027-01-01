@@ -8,7 +8,7 @@ export const MODES: { id: Mode; art: ArtName; card: string; name: string; short:
     card: "bg-haze",
     name: "Visualize My World",
     short: "Visualize",
-    about: "Sign something and see it as a picture.",
+    about: "Sign your ideas and watch them come to life in a picture!",
   },
   {
     id: "learn",
@@ -16,7 +16,7 @@ export const MODES: { id: Mode; art: ArtName; card: string; name: string; short:
     card: "bg-meadow",
     name: "Learn Through My World",
     short: "Learn",
-    about: "Tap the things in your picture to see their signs, then practice signing.",
+    about: "Tap objects in your own photos or created scenes to discover and practice ASL signs!",
   },
   {
     id: "cocreate",
@@ -24,6 +24,6 @@ export const MODES: { id: Mode; art: ArtName; card: string; name: string; short:
     card: "bg-honey",
     name: "Co-create and Explore",
     short: "Co-create",
-    about: "Build a story one sentence and one picture at a time, on your own or with AI ideas.",
+    about: "Let your imagination lead the way, or get a little inspiration from AI to grow your story!",
   },
 ];
