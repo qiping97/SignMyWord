@@ -446,8 +446,8 @@ class ChatRequest(BaseModel):
     step_id: str
     message: str = Field(min_length=1, max_length=1000)
     history: list[ChatLine] = Field(default=[], max_length=20)  # the page keeps it; it isn't stored
-    understood: str = Field(default="", max_length=4000)
-    watched: str = Field(default="", max_length=300)
+    understood: list[Annotated[str, Field(max_length=4000)]] = Field(default=[], max_length=20)
+    watched: list[Annotated[str, Field(max_length=300)]] = Field(default=[], max_length=20)
 
 
 class ChatReply(BaseModel):
@@ -579,8 +579,8 @@ async def _give_up(services: Services, owner: str, story_id: str, step_id: str) 
 
 
 @app.get("/api/dictionary")
-async def look_up(q: str, services: Shared, owner: Owner, exact: bool = False) -> LookupResult:
-    return services.dictionary.lookup(q[:300], exact)
+async def look_up(q: str, services: Shared, owner: Owner) -> LookupResult:
+    return services.dictionary.lookup(q[:300])
 
 
 @app.get("/api/dictionary/{sign_id}")

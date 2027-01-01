@@ -18,7 +18,7 @@ from app.storyteller import PhotoPlan, PicturePlan
 def settings(tmp_path):
     signs = tmp_path / "signs"
     signs.mkdir()
-    for name in ("DOGsnap", "DOGslap", "HAPPY", "CAT"):
+    for name in ("DOGsnap", "DOGslap", "HAPPY", "CAT", "CAN", "ICE-CREAMu"):
         (signs / f"{name}.gif").write_bytes(b"GIF89a")
     return Settings(sign_speak_key="", gemini_key="", use_google_cloud=False, runware_key="", access_code="", secure_cookies=False,
                     data_dir=tmp_path / "data", signbank_dir=signs)  # fmt: skip
@@ -287,12 +287,19 @@ def test_helper_offers_only_what_the_mode_has(client):
     story = tell(client, start(client, "learn"), "I have a dog.")
     assert ask(client, story, "how do I sign dog?")["sign"] == "dog" and not ask(client, story, "an idea?")["ideas"]
     story = tell(client, start(client, "cocreate"), "I have a dog.")
-    answer = ask(client, story, "any idea?", history=[{"role": "helper", "text": "Hi"}], understood="dog")
+    answer = ask(client, story, "any idea?", history=[{"role": "helper", "text": "Hi"}], understood=["dog"])
     assert answer["ideas"] and len(answer["story"]["steps"]) == 1
+
+
+def test_helper_knows_what_was_watched_and_practiced(client):
+    story = tell(client, start(client, "learn"), "I have a dog.")
+    text = ask(client, story, "How is my signing?", watched=["dog", "cat"], understood=["My dog ran."])["text"]
+    assert "cat" in text and "My dog ran." in text
 
 
 def test_searching_a_phrase_does_not_show_the_sign_for_its_last_word(client):
     def found(**params):
         return client.get("/api/dictionary", params=params).json()["signs"]
 
-    assert found(q="brown dog") and not found(q="brown dog", exact=True) and found(q="Dogs", exact=True)
+    assert found(q="Dogs") and found(q="the dog") and found(q="ice cream")
+    assert not found(q="brown dog") and not found(q="watering can")  # never just the last word

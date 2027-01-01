@@ -21,7 +21,8 @@ interface State {
   story: Story | null;
   error: string | null;
   sign: (LookupResult & { objectId?: string }) | null; // what the sign panel plays. No `signs` means the avatar.
-  understood: string; // the newest practice, for the helper
+  understood: string[]; // what practice was understood as since the story was opened, for the helper
+  watched: string[]; // the signs looked at since then
   videos: Record<string, Blob>; // signing videos by step id. They stay in this page unless the user saves them.
 
   /** Runs an action, shows its error if it fails, and says whether it worked. */
@@ -36,12 +37,16 @@ interface State {
   showSign: (text: string, objectId?: string) => Promise<boolean>;
 }
 
+/** Puts an entry last, once, and keeps the newest 20. */
+export const addNewest = (list: string[], entry: string) => [...list.filter((e) => e !== entry), entry].slice(-20);
+
 export const useStore = create<State>((set, get) => ({
   config: null,
   story: null,
   error: null,
   sign: null,
-  understood: "",
+  understood: [],
+  watched: [],
   videos: {},
 
   attempt: async (action) => {
@@ -72,7 +77,7 @@ export const useStore = create<State>((set, get) => ({
     }),
 
   open: async (id) => {
-    set({ story: null, error: null, sign: null, understood: "" });
+    set({ story: null, error: null, sign: null, understood: [], watched: [] });
     try {
       const story = await api.story(id);
       localStorage.setItem(workKey(story.mode), id);
@@ -85,7 +90,8 @@ export const useStore = create<State>((set, get) => ({
 
   showSign: (text, objectId) =>
     get().attempt(async () => {
-      set({ sign: { ...(await api.lookup(text, !objectId)), objectId } });
+      const found = await api.lookup(text);
+      set((s) => ({ sign: { ...found, objectId }, watched: addNewest(s.watched, text) }));
     }),
 
   poll: async () => {

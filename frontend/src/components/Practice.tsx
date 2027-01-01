@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { Story } from "../api";
-import { useStore } from "../store";
+import { addNewest, useStore } from "../store";
 import { AslInput } from "./AslInput";
 import { Icon } from "./Pixel";
 import { SigningVideo } from "./SigningVideo";
@@ -56,7 +56,7 @@ export function Practice({ story, closed = false, use, edit }: Props) {
             onText={(text, video) => {
               setSaved(story.practice.length);
               setSigned({ text, video });
-              useStore.setState({ understood: text });
+              useStore.setState((s) => ({ understood: addNewest(s.understood, text) }));
             }}
           />
           <div className="space-y-4">

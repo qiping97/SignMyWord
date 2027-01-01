@@ -7,7 +7,7 @@ import { Art, Icon } from "./Pixel";
 
 const EXAMPLES: Record<Mode, string[]> = {
   visualize: ["Make it pixel art", "Make it look like a Van Gogh painting", "Make it night time"],
-  learn: ["What is in this picture?", "How did my practice go?", "Make it pixel art"],
+  learn: ["What is in this picture?", "How is my signing going?", "Make it pixel art"],
   cocreate: ["Give me three funny ideas for what's next", "Make it pixel art"],
 };
 
@@ -19,7 +19,7 @@ interface Props {
 
 /** A helper that answers only when asked. The conversation lives in this page and isn't saved. */
 export function Helper({ story, step, useIdea }: Props) {
-  const { attempt, showSign, understood, sign } = useStore();
+  const { attempt, showSign, understood, watched } = useStore();
   const [open, setOpen] = useState(false);
   const [lines, setLines] = useState<(ChatLine & { ideas?: string[] })[]>([]);
   const [message, setMessage] = useState("");
@@ -32,13 +32,14 @@ export function Helper({ story, step, useIdea }: Props) {
   const waiting = busy || step.status === "drawing" || step.finding;
 
   const send = async (text: string) => {
+    const replies = lines.filter((l) => l.role === "helper").map((l) => l.text.trim()); // these can be watched too, but aren't signs to learn
     const history = lines.slice(-10).map(({ role, text }) => ({ role, text: text.slice(0, 2000) }));
     setLines((l) => [...l, { role: "user", text }]);
     setMessage("");
     setSigning(false);
     setBusy(true);
     const answered = await attempt(async () => {
-      const answer = await api.chat(story.id, { step_id: step.id, message: text, history, understood, watched: sign?.word ?? "" });
+      const answer = await api.chat(story.id, { step_id: step.id, message: text, history, understood, watched: watched.filter((w) => !replies.includes(w)) });
       setLines((l) => [...l, { role: "helper", text: answer.text, ideas: answer.ideas }]);
       if (answer.sign) void showSign(answer.sign);
       return answer.story;

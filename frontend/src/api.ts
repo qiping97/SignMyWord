@@ -122,11 +122,10 @@ export const api = {
   saveClip: (id: string, clip: Blob, about: { step_id: string } | { text: string }) =>
     call<Story>("POST", `${story(id)}/clips`, videoForm("clip", clip, about)),
   removeClip: (id: string, clipId: string) => call<Story>("DELETE", `${story(id)}/clips/${clipId}`),
-  chat: (id: string, body: { step_id: string; message: string; history: ChatLine[]; understood: string; watched: string }) =>
+  chat: (id: string, body: { step_id: string; message: string; history: ChatLine[]; understood: string[]; watched: string[] }) =>
     call<{ text: string; sign: string; ideas: string[]; story: Story }>("POST", `${story(id)}/chat`, body),
   suggest: (id: string, rejected: string) => call<{ text: string }>("POST", `${story(id)}/suggestion`, { rejected }),
-  /** Unless `exact`, "red kite" may find the sign for "kite". */
-  lookup: (word: string, exact: boolean) => call<LookupResult>("GET", `/dictionary?q=${encodeURIComponent(word)}&exact=${exact}`),
+  lookup: (word: string) => call<LookupResult>("GET", `/dictionary?q=${encodeURIComponent(word)}`),
   avatar: (text: string) => call<{ id: string; ready: boolean }>("POST", "/avatar", { text }),
   avatarStatus: (id: string) => call<{ ready: boolean; problem: string | null }>("GET", `/avatar/${id}`),
   readVideo: (video: Blob) => call<{ id: string }>("POST", "/videos", videoForm("video", video)),

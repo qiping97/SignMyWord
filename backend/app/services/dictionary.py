@@ -51,27 +51,23 @@ class Dictionary:
     def path(self, sign_id: str) -> Path | None:
         return self._files.get(sign_id)
 
-    def lookup(self, word: str, exact: bool = False) -> LookupResult:
-        """The signs for a word. Unless `exact`, "red kite" may find "kite"."""
-        for form in _forms(word, exact):
+    def lookup(self, word: str) -> LookupResult:
+        """The signs for a whole word or phrase: "watering can" never finds "can"."""
+        for form in _forms(word):
             if signs := self._by_gloss.get(form):
                 return LookupResult(word=word, signs=signs)
         return LookupResult(word=word, signs=[])
 
 
-def _forms(phrase: str, exact: bool) -> list[str]:
-    """Glosses to try, best first: the phrase, its base forms, then its last word unless `exact`."""
+def _forms(phrase: str) -> list[str]:
+    """Glosses to try, best first: the phrase, then its base forms."""
     words = re.findall(r"[a-z0-9']+", phrase.lower().replace("\u2019", "'"))
     if words and words[0] in ("a", "an", "the"):
         words = words[1:]
     if not words:
         return []
-    forms = []
-    for start in dict.fromkeys((0,) if exact else (0, len(words) - 1)):
-        head, last = words[start:-1], words[-1]
-        for base in _base_forms(last):
-            forms.append("-".join([*head, base]).upper())
-    return list(dict.fromkeys(forms))
+    *head, last = words
+    return list(dict.fromkeys("-".join([*head, base]).upper() for base in _base_forms(last)))
 
 
 def _base_forms(word: str) -> list[str]:
